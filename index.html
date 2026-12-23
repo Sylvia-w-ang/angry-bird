@@ -63,7 +63,7 @@ button:focus-visible{outline:3px solid #fff;outline-offset:2px}
 const {Engine, Bodies, Body, Composite, Events} = Matter;
 const W = 1600, H = 900, G = 820;              // world size, ground top
 const ANCHOR = {x: 270, y: 640};               // slingshot pouch rest point
-const MAX_PULL = 150, POWER = 0.165, BIRD_R = 22;
+const MAX_PULL = 150, POWER = 0.21, BIRD_R = 22;
 const STEP = 1000 / 60, GRAV = 0.001 * STEP * STEP;
 
 const cv = document.getElementById('game'), ctx = cv.getContext('2d');
@@ -111,6 +111,13 @@ function frameAt(cx, base, span, h, pt, bt) {
   addBlock(bt, cx, base - h - 11, span + 44, 22);
   return base - h - 22;
 }
+// a solid dirt hill that can't be destroyed; returns the y of its top
+let ledges = [];
+function addLedge(cx, top, w) {
+  const b = Bodies.rectangle(cx, (top + G) / 2 + 10, w, G - top + 20, {isStatic: true, friction: 1});
+  b.kind = 'ground'; b.w = w; b.top = top;
+  Composite.add(engine.world, b); ledges.push(b); return top;
+}
 const LEVELS = [
   {birds: 3, build() {
     const t = frameAt(1150, G, 130, 110, 'wood', 'wood');
@@ -143,11 +150,72 @@ const LEVELS = [
     const r = frameAt(1420, G, 110, 180, 'wood', 'wood');
     addTarget(1420, G - 22); addTarget(1420, r - 22, 26);
   }},
+  // 5: fort on a cliff
+  {birds: 4, build() {
+    const L = addLedge(1300, G - 160, 320);
+    const t = frameAt(1240, L, 110, 100, 'wood', 'wood');
+    addTarget(1240, L - 22); addTarget(1240, t - 22);
+    const u = frameAt(1390, L, 70, 80, 'glass', 'glass');
+    addTarget(1390, L - 22); addTarget(1390, u - 22, 18);
+    addBlock('glass', 960, G - 50, 22, 100); addTarget(1010, G - 22);
+  }},
+  // 6: twin towers
+  {birds: 4, build() {
+    let a = frameAt(1050, G, 100, 100, 'wood', 'wood');
+    addTarget(1050, G - 22); addTarget(1050, a - 22);
+    a = frameAt(1050, a, 80, 90, 'wood', 'wood'); addTarget(1050, a - 22);
+    let b = frameAt(1340, G, 100, 100, 'stone', 'wood');
+    addTarget(1340, G - 22); addTarget(1340, b - 22);
+    b = frameAt(1340, b, 80, 90, 'glass', 'stone'); addTarget(1340, b - 22);
+  }},
+  // 7: glass house
+  {birds: 5, build() {
+    const t = frameAt(1200, G, 260, 120, 'stone', 'wood');
+    addTarget(1130, G - 22); addTarget(1200, G - 22); addTarget(1270, G - 22);
+    const l = frameAt(1130, t, 80, 80, 'glass', 'glass');
+    const r = frameAt(1270, t, 80, 80, 'glass', 'glass');
+    addTarget(1130, t - 22); addTarget(1270, t - 22); addTarget(1130, l - 22, 18); addTarget(1270, r - 22, 18);
+  }},
+  // 8: stone bunker
+  {birds: 5, build() {
+    for (let i = 0; i < 3; i++) addBlock('stone', 980, G - 30 - i * 60, 36, 60);
+    const t = frameAt(1250, G, 180, 100, 'stone', 'stone');
+    addTarget(1215, G - 22); addTarget(1285, G - 22);
+    const u = frameAt(1250, t, 100, 90, 'wood', 'glass');
+    addTarget(1250, t - 22); addTarget(1250, u - 22);
+    const L = addLedge(1490, G - 100, 160);
+    addBlock('wood', 1450, L - 40, 22, 80); addTarget(1500, L - 22, 24);
+  }},
+  // 9: hilltop skyline
+  {birds: 6, build() {
+    const t0 = frameAt(980, G, 120, 100, 'wood', 'glass');
+    addTarget(980, G - 22); addTarget(980, t0 - 22);
+    const L = addLedge(1360, G - 240, 340);
+    let a = frameAt(1270, L, 100, 100, 'wood', 'stone');
+    addTarget(1270, L - 22);
+    a = frameAt(1270, a, 80, 80, 'glass', 'wood');
+    addTarget(1270, a + 102 - 22); addTarget(1270, a - 22);
+    const b = frameAt(1440, L, 80, 120, 'stone', 'wood');
+    addTarget(1440, L - 22); addTarget(1440, b - 22);
+  }},
+  // 10: the grand castle
+  {birds: 6, build() {
+    addBlock('stone', 850, G - 30, 36, 60); addBlock('stone', 850, G - 90, 36, 60);
+    const a = frameAt(1000, G, 120, 110, 'stone', 'wood');
+    frameAt(1200, G, 120, 110, 'stone', 'wood');
+    const b = frameAt(1100, a, 200, 100, 'wood', 'stone');
+    const c = frameAt(1100, b, 90, 80, 'glass', 'glass');
+    addTarget(1000, G - 22); addTarget(1200, G - 22); addTarget(1050, a - 22);
+    addTarget(1100, b - 22); addTarget(1100, c - 22, 26);
+    const r = frameAt(1420, G, 90, 150, 'wood', 'stone');
+    const r2 = frameAt(1420, r, 70, 80, 'glass', 'glass');
+    addTarget(1420, G - 22); addTarget(1420, r - 22); addTarget(1420, r2 - 22, 18);
+  }},
 ];
 
 function clearWorld() {
   Composite.clear(engine.world, false);
-  blocks.clear(); bird = null; targets = 0; particles = []; popups = [];
+  blocks.clear(); ledges = []; bird = null; targets = 0; particles = []; popups = [];
   const ground = Bodies.rectangle(W / 2, G + 200, W * 4, 400, {isStatic: true, friction: 1});
   ground.kind = 'ground';
   Composite.add(engine.world, ground);
@@ -484,10 +552,17 @@ function render() {
   const dpr = devicePixelRatio || 1;
   ctx.setTransform(dpr * scale, 0, 0, dpr * scale, dpr * offX, dpr * offY);
   drawBackground();
+  for (const l of ledges) {
+    const x = l.position.x - l.w / 2;
+    ctx.fillStyle = '#b07a43'; ctx.fillRect(x, l.top, l.w, G - l.top + 18);
+    ctx.fillStyle = '#9a6836';
+    for (let y = l.top + 34; y < G; y += 38) for (let i = 0; i < l.w - 70; i += 70) ctx.fillRect(x + 20 + i + (y % 76 ? 25 : 0), y, 24, 6);
+    ctx.fillStyle = '#5aa43f'; ctx.fillRect(x - 4, l.top - 2, l.w + 8, 16);
+  }
   // waiting birds
   for (let i = 0; i < birdsLeft; i++) {
     const idx = LEVELS[level].birds - birdsLeft + i;
-    drawBird(ANCHOR.x - 70 - i * 50, G - 18, 0, BIRD_COLORS[idx % BIRD_COLORS.length], 18, 0);
+    drawBird(ANCHOR.x - 60 - i * 38, G - 18, 0, BIRD_COLORS[idx % BIRD_COLORS.length], 18, 0);
   }
   drawSlingBack();
   for (const b of blocks) b.kind === 'target' ? drawTarget(b) : drawBlock(b);
